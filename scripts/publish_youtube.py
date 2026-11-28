@@ -133,14 +133,25 @@ def upload_short(
     description: str,
     privacy: str = "private",
     publish_at: str | None = None,
+    category_id: str = "28",
+    default_language: str | None = None,
+    default_audio_language: str | None = None,
+    tags: list[str] | None = None,
 ) -> dict:
     video_bytes = video_path.read_bytes()
+    snippet: dict = {
+        "title": title[:100],
+        "description": description,
+        "categoryId": category_id,
+    }
+    if default_language:
+        snippet["defaultLanguage"] = default_language
+    if default_audio_language:
+        snippet["defaultAudioLanguage"] = default_audio_language
+    if tags:
+        snippet["tags"] = tags
     metadata: dict = {
-        "snippet": {
-            "title": title[:100],
-            "description": description,
-            "categoryId": "28",  # Science & Technology
-        },
+        "snippet": snippet,
         "status": {
             "privacyStatus": privacy,
             "selfDeclaredMadeForKids": False,

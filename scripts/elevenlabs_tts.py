@@ -44,6 +44,7 @@ def synth_elevenlabs_tts(
     api_key: str | None = None,
     voice_id: str | None = None,
     model_id: str = "eleven_multilingual_v2",
+    voice_settings: dict | None = None,
 ) -> tuple[float, list[dict]]:
     key = (api_key or os.environ.get("ELEVENLABS_API_KEY", "")).strip()
     vid = (voice_id or os.environ.get("ELEVENLABS_VOICE_ID", "")).strip()
@@ -54,7 +55,7 @@ def synth_elevenlabs_tts(
     payload = json.dumps({
         "text": text,
         "model_id": model_id,
-        "voice_settings": {"stability": 0.5, "similarity_boost": 0.78},
+        "voice_settings": {"stability": 0.5, "similarity_boost": 0.78, **(voice_settings or {})},
     }).encode("utf-8")
 
     req = urllib.request.Request(
