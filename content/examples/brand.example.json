@@ -1,0 +1,24 @@
+{
+  "name": "Your Brand",
+  "logo": "",
+  "draft_label": "DRAFT",
+  "colors": {
+    "background": "#0b0f17",
+    "surface": "#151c2b",
+    "panel": "#f4f7fa",
+    "accent": "#f59e0b",
+    "primary": "#388bfd",
+    "text": "#ffffff",
+    "muted": "#c4cee0",
+    "header_bg": "#ffffff",
+    "header_text": "#0b0f17",
+    "paper": "#f4f7fa",
+    "ink": "#0b0f17"
+  },
+  "fonts": {
+    "bold": "",
+    "regular": ""
+  },
+  "music": "assets/audio/synth_tech_loop.mp3",
+  "music_volume": 0.07
+}

@@ -42,10 +42,28 @@ python scripts/generate_story_reel.py `
   --out out/sample_story.mp4
 ```
 
+### Format C — Data Explainer (16:9, One Data File Drives Voice, Cards and Chart)
+```powershell
+python scripts/generate_data_explainer.py `
+  --episode content/examples/sample-data-explainer.json `
+  --brand content/examples/brand.example.json `
+  --out out/sample_data_explainer.mp4
+```
+
+Animated version of the same episode (needs Node.js for `npx`):
+```powershell
+python scripts/build_data_explainer_hyperframes.py --episode content/examples/sample-data-explainer.json --brand content/examples/brand.example.json --project out/hyperframes/sample_data_explainer
+npx -y hyperframes render out/hyperframes/sample_data_explainer --fps 30 --output out/sample_data_explainer_animated.mp4
+```
+
+The sample uses fictional figures. Copy the brand file to set your own colours, logo, fonts and music. See [docs/GUIDE.md](docs/GUIDE.md) section 6.
+
 ### Verify Before Publishing
 ```powershell
 python scripts/verify_reel.py out/*.mp4
 ```
+
+`verify_reel.py` checks 9:16 Reels. A 16:9 Format C video fails it by design; check those by resolution, a sheet of frames and loudness, as the skill describes.
 
 ## Publish & Docs
 

@@ -1,0 +1,39 @@
+{
+  "title": "Sample: What a Standing Desk Really Costs (fictional data)",
+  "header_note": "Sample figures, not real",
+  "voice": "en-US-AndrewNeural",
+  "rate": "+0%",
+  "items": {
+    "desk_a": {"name": "Desk A", "subtitle": "Maker One · Sample", "value": 199, "label": "$199", "source": "Fictional store page", "status": "In stock", "specs": "Manual crank · 100 cm top", "group": "one", "tag": "Manual"},
+    "desk_b": {"name": "Desk B", "subtitle": "Maker One · Sample", "value": 349, "label": "$349", "source": "Fictional store page", "status": "In stock", "specs": "Single motor · 120 cm top", "group": "one", "tag": "Electric"},
+    "desk_c": {"name": "Desk C", "subtitle": "Maker Two · Sample", "value": 620, "label": "$620", "source": "Fictional reseller listing", "status": "Ships in two weeks", "specs": "Dual motor · 140 cm top", "group": "two", "tag": "Electric"},
+    "desk_d": {"name": "Desk D", "subtitle": "Maker Three · Sample", "value": 1450, "label": "$1,450", "source": "Fictional maker quote", "status": "Made to order", "specs": "Dual motor · solid wood top", "group": "three", "tag": "Electric"}
+  },
+  "ladder": ["desk_a", "desk_b", "desk_c", "desk_d"],
+  "beats": [
+    {"card": {"type": "title", "heading": "What does a standing desk really cost?", "sub": "Four sample desks. Fictional figures, to show the format."},
+     "say": "What does a standing desk really cost? Here are four sample desks. The figures are made up, to show how this format works.",
+     "cap": "What does a standing desk really cost? Here are four sample desks. The figures are made up, to show how this format works."},
+    {"card": {"type": "text", "heading": "Before we start", "lines": ["Every figure carries its source.", "Every figure carries the date it was checked.", "Prices change, so treat each one as a snapshot."]},
+     "say": "Before we start. Every figure carries its source, and the date it was checked. Prices change, so treat each one as a snapshot.",
+     "cap": "Before we start. Every figure carries its source, and the date it was checked. Prices change, so treat each one as a snapshot."},
+    {"card": {"type": "chapter", "number": "1", "heading": "Under $400", "sub": "The entry level"},
+     "say": "First, under four hundred dollars.",
+     "cap": "First, under $400."},
+    {"card": {"type": "item", "item": "desk_a"},
+     "say": "Desk A is one hundred and ninety-nine dollars. It has a manual crank and a one metre top.",
+     "cap": "Desk A is $199. It has a manual crank and a one metre top."},
+    {"card": {"type": "item", "item": "desk_b", "kicker": "MOST COMMON"},
+     "say": "Desk B is three hundred and forty-nine dollars, with a single motor.",
+     "cap": "Desk B is $349, with a single motor."},
+    {"card": {"type": "compare", "heading": "Same maker. Two prices.", "left": {"label": "Desk A", "value": "$199", "note": "Manual crank"}, "right": {"label": "Desk B", "value": "$349", "note": "Single motor"}, "footer": "The motor adds $150.", "at": [0.4, 0.8]},
+     "say": "Same maker, two prices. The manual desk is one ninety-nine. The electric one is three forty-nine. The motor adds one hundred and fifty dollars.",
+     "cap": "Same maker, two prices. The manual desk is $199. The electric one is $349. The motor adds $150."},
+    {"card": {"type": "ladder", "heading": "Four sample prices", "highlight_group": "one", "legend": ["Maker One (2 of 4)", "Other makers · bar lengths are on a log scale"]},
+     "say": "Here is the whole list, from cheapest to most expensive. Two of the four come from the same maker.",
+     "cap": "Here is the whole list, from cheapest to most expensive. Two of the four come from the same maker."},
+    {"card": {"type": "end", "heading": "yourbrand.example", "lines": ["Each figure, with its source, is on the site.", "Sample data for demonstration only."]},
+     "say": "That is the format. One data file drives the narration, the cards and the chart.",
+     "cap": "That is the format. One data file drives the narration, the cards and the chart."}
+  ]
+}
