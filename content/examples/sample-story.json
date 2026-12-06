@@ -12,5 +12,19 @@
       "",
       "[ok] Pair with tools & checks for real work."
     ]
+  },
+  {
+    "tag": "AI Explained • Example",
+    "headline": "Why it still needs checks",
+    "window_title": "explainer — example",
+    "narration": "It predicts likely words, not true ones. So give it tools for facts, and check its work before you rely on it.",
+    "terminal": [
+      "# Likely is not the same as true",
+      "$ model: \"The fix is in version 2.4\"",
+      "",
+      "[ check ] -> release notes say 2.5",
+      "",
+      "[ok] Tools for facts, checks before you ship."
+    ]
   }
 ]

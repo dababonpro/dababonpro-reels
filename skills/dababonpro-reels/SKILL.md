@@ -38,7 +38,7 @@ Use this skill to research topics, generate 9:16 vertical videos, and publish or
      python scripts/generate_repo_reel.py --batch content/examples/sample-repo-batch.json --audio assets/audio/synth_tech_loop.mp3
      ```
 4. **Verify Before Publishing (Required Gate)**
-   - Run `python scripts/verify_reel.py out/<reel>.mp4` to confirm `1080x1920`, `h264`/`yuv420p`, duration `8–60s`, and non-silent audio (`> -60 dB`).
+   - Run `python scripts/verify_reel.py out/<reel>.mp4` to confirm `1080x1920`, `h264`/`yuv420p`, duration `8–90s` (the script's range; keep Reels at 60s or under, per STRATEGY.md), and non-silent audio (`> -60 dB`).
    - This gate is for 9:16 Reels only. A 16:9 data explainer fails it by design; check those as described under Data Explainers below.
 5. **Publish / Schedule**
    - **Facebook:** `python scripts/publish_reel.py --video <mp4> --caption "<caption>" [--schedule <unix_ts>]`
