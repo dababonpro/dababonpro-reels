@@ -12,8 +12,9 @@ uv tool install ruff
 
 ## Use in this repo
 
+From the repo root:
+
 ```powershell
-cd C:\Github_Personal\dababonpro-reels
 uv pip install -r requirements.txt
 uvx ruff check scripts
 uvx ruff format --check scripts
