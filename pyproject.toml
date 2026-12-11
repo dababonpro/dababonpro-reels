@@ -1,0 +1,17 @@
+[project]
+name = "dababonpro-reels"
+version = "0.0.0"
+description = "DababonPro reels pipeline (private tooling). Ruff/uv only — not a published package."
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = [".venv_chatterbox", "out", "assets", "private"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]
+
+[tool.ruff.format]
+quote-style = "double"
