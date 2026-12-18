@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import mimetypes
 import os
@@ -24,15 +25,34 @@ def load_env(env_path: Path) -> None:
         os.environ.setdefault(key.strip(), val.strip().strip('"').strip("'"))
 
 
-def post_form(url: str, data: dict[str, str]) -> dict:
-    encoded = urllib.parse.urlencode(data).encode("utf-8")
-    req = urllib.request.Request(url, data=encoded, method="POST")
+def _request_json(
+    url: str,
+    timeout: int,
+    operation: str,
+    *,
+    data: bytes | None = None,
+    headers: dict[str, str] | None = None,
+    fallback_on_http_error: bool = False,
+) -> dict:
+    """Do not expose signed upload URLs, token-bearing requests or server response bodies."""
     try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
+        request = url if data is None else urllib.request.Request(url, data=data, headers=headers or {}, method="POST")
+        with urllib.request.urlopen(request, timeout=timeout) as resp:
             return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
-        body = exc.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"Meta API error {exc.code}: {body}") from exc
+        exc.close()
+        if fallback_on_http_error:
+            return {}
+        message = f"Meta {operation} error {exc.code}"
+    except (OSError, ValueError, http.client.HTTPException):
+        message = f"Meta {operation} request failed"
+    # Raise outside the handler so neither URL nor response survives in the exception chain.
+    raise RuntimeError(message)
+
+
+def post_form(url: str, data: dict[str, str]) -> dict:
+    encoded = urllib.parse.urlencode(data).encode()
+    return _request_json(url, 60, "API", data=encoded)
 
 
 def upload_video_binary(upload_url: str, token: str, video_path: Path) -> dict:
@@ -43,13 +63,7 @@ def upload_video_binary(upload_url: str, token: str, video_path: Path) -> dict:
         "file_size": str(len(video_bytes)),
         "Content-Type": "application/octet-stream",
     }
-    req = urllib.request.Request(upload_url, data=video_bytes, headers=headers, method="POST")
-    try:
-        with urllib.request.urlopen(req, timeout=300) as resp:
-            return json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        body = exc.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"Meta upload error {exc.code}: {body}") from exc
+    return _request_json(upload_url, 300, "upload", data=video_bytes, headers=headers)
 
 
 def resolve_page_token(page_id: str, token: str, graph_version: str = "v21.0") -> str:
@@ -58,12 +72,8 @@ def resolve_page_token(page_id: str, token: str, graph_version: str = "v21.0") -
         f"https://graph.facebook.com/{graph_version}/{page_id}"
         f"?fields=access_token&access_token={urllib.parse.quote(token)}"
     )
-    try:
-        with urllib.request.urlopen(url, timeout=30) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            return data.get("access_token") or token
-    except urllib.error.HTTPError:
-        return token
+    data = _request_json(url, 30, "token exchange", fallback_on_http_error=True)
+    return data.get("access_token") or token
 
 
 def post_facebook_comment(
@@ -105,7 +115,7 @@ def publish_facebook_photo(
     parts: list[bytes] = []
     for k, v in fields.items():
         parts.append(
-            f"--{boundary}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n".encode("utf-8")
+            f"--{boundary}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n".encode()
         )
     ctype = mimetypes.guess_type(str(image_path))[0] or "image/png"
     parts.append(
@@ -113,24 +123,15 @@ def publish_facebook_photo(
             f"--{boundary}\r\n"
             f"Content-Disposition: form-data; name=\"source\"; filename=\"{image_path.name}\"\r\n"
             f"Content-Type: {ctype}\r\n\r\n"
-        ).encode("utf-8")
+        ).encode()
     )
     parts.append(image_path.read_bytes())
-    parts.append(f"\r\n--{boundary}--\r\n".encode("utf-8"))
+    parts.append(f"\r\n--{boundary}--\r\n".encode())
     body = b"".join(parts)
 
-    req = urllib.request.Request(
-        url,
-        data=body,
-        headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
-        method="POST",
+    res = _request_json(
+        url, 120, "photo API", data=body, headers={"Content-Type": f"multipart/form-data; boundary={boundary}"}
     )
-    try:
-        with urllib.request.urlopen(req, timeout=120) as resp:
-            res = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        err_body = exc.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"Meta photo API error {exc.code}: {err_body}") from exc
 
     if first_comment:
         target_id = res.get("post_id") or res.get("id")
@@ -188,12 +189,7 @@ def publish_facebook_reel(
 
 def check_connection(page_id: str, token: str, graph_version: str = "v21.0") -> dict:
     url = f"https://graph.facebook.com/{graph_version}/{page_id}?fields=id,name&access_token={urllib.parse.quote(token)}"
-    try:
-        with urllib.request.urlopen(url, timeout=30) as resp:
-            return json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        body = exc.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"Meta API error {exc.code}: {body}") from exc
+    return _request_json(url, 30, "API")
 
 
 def main() -> None:
