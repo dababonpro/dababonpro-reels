@@ -31,6 +31,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -374,7 +375,7 @@ def stages_ladder(ctx: Ctx, card: dict):
         if stage == len(keys) and card.get("legend"):
             y = top + len(keys) * row_h + 8
             x = 80
-            for swatch, text in zip((b.c["accent"], b.c["primary"]), card["legend"]):
+            for swatch, text in zip((b.c["accent"], b.c["primary"]), card["legend"], strict=False):
                 d.rectangle([x, y + 14, x + 30, y + 44], fill=swatch)
                 d.text((x + 44, y + 8), text, font=b.font(30), fill=b.c["muted"])
                 x += 80 + int(d.textlength(text, font=b.font(30)))
@@ -446,24 +447,53 @@ def clip_from_footage(src: Path, start: float, top: Path, panel: Path, mp3: Path
          "-af", "aresample=48000,apad", "-t", f"{total:.3f}"] + ENC + [str(clip)])
 
 
+def _cached_metadata(media: Path) -> dict:
+    try:
+        if not media.is_file() or not media.stat().st_size:
+            return {}
+        record = json.loads(media.with_suffix(".json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return record if isinstance(record, dict) else {}
+
+
+def _store_cache(staged: Path, media: Path, record: dict) -> None:
+    """Only expose a finished render. Move metadata last so interrupted writes are cache misses."""
+    if not staged.is_file() or not staged.stat().st_size:
+        raise ValueError("empty media")
+    metadata = staged.with_suffix(".json")
+    metadata.write_text(json.dumps(record), encoding="utf-8")
+    staged.replace(media)
+    metadata.replace(media.with_suffix(".json"))
+
+
+def _valid_duration(value: object) -> bool:
+    return type(value) in (int, float) and 0 < value < math.inf
+
+
 def voice_clip(ep: dict, beat: dict, cache: Path, i: int) -> tuple[Path, float]:
-    """Synthesize (or reuse) the narration for one beat. Cached on the spoken text only."""
+    """Cache speech by text, voice and rate independently of visual changes."""
     voice, rate = ep.get("voice", "en-US-AndrewNeural"), ep.get("rate", "+0%")
     vkey = hashlib.sha1(json.dumps([beat["say"], voice, rate]).encode()).hexdigest()[:14]
-    mp3, meta = cache / f"voice_{vkey}.mp3", cache / f"voice_{vkey}.json"
-    if not (mp3.exists() and meta.exists()):
-        dur = None
-        for attempt in range(1, 6):
+    mp3 = cache / f"voice_{vkey}.mp3"
+    speech = _cached_metadata(mp3).get("speech")
+    if _valid_duration(speech):
+        return mp3, speech
+    for attempt in range(1, 6):
+        with TemporaryDirectory(dir=cache) as folder:
+            staged = Path(folder) / mp3.name
             try:
-                dur, _ = asyncio.run(synth_scene_tts(beat["say"], mp3, voice, rate, "+0Hz"))
-                break
+                dur, _ = asyncio.run(synth_scene_tts(beat["say"], staged, voice, rate, "+0Hz"))
+                if not _valid_duration(dur) or not staged.is_file() or not staged.stat().st_size:
+                    raise ValueError("invalid speech")
             except Exception as exc:  # the free voice service drops requests now and then
                 print(f"  beat {i:02d} voice attempt {attempt} failed: {type(exc).__name__}")
-                time.sleep(4 * attempt)
-        if dur is None:
-            raise RuntimeError(f"voice failed five times on beat {i}; try a non-multilingual voice")
-        meta.write_text(json.dumps({"speech": dur}), encoding="utf-8")
-    return mp3, json.loads(meta.read_text(encoding="utf-8"))["speech"]
+                if attempt < 5:
+                    time.sleep(4 * attempt)
+                continue
+            _store_cache(staged, mp3, {"speech": dur})
+            return mp3, dur
+    raise RuntimeError(f"voice failed five times on beat {i}; try a non-multilingual voice")
 
 
 def caption_cues(beat: dict, start: float, speech: float) -> list[tuple[float, float, str]]:
@@ -479,7 +509,7 @@ def caption_cues(beat: dict, start: float, speech: float) -> list[tuple[float, f
 
 def srt_time(t: float) -> str:
     ms = int(round(t * 1000))
-    return "%02d:%02d:%02d,%03d" % (ms // 3600000, ms // 60000 % 60, ms // 1000 % 60, ms % 1000)
+    return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}"
 
 
 def write_srt(path: Path, cues: list[tuple[float, float, str]]) -> None:
@@ -508,31 +538,34 @@ def main() -> None:
     clips, cues, t = [], [], 0.0
     for i, beat in enumerate(beats, 1):
         card = beat["card"]
-        key = hashlib.sha1(json.dumps([RENDER_VERSION, beat, ep.get("header_note"), ctx.draft, ep.get("items"),
-                                       ep.get("ladder"), brand_sig], sort_keys=True).encode()).hexdigest()[:14]
         mp3, speech = voice_clip(ep, beat, cache, i)
         total = speech + TAIL
-        clip, meta = cache / f"{key}.mp4", cache / f"{key}.json"
-        if not (clip.exists() and meta.exists()):
-            foot = (card.get("footage") or ep["items"][card["item"]].get("footage")) if card["type"] == "item" else None
-            src = ctx.path(foot.get("clip")) if foot else None
-            if src is not None:
-                top, panel = item_overlays(ctx, card)
-                tp, pp = cache / f"{key}_top.png", cache / f"{key}_panel.png"
-                top.save(tp)
-                panel.save(pp)
-                clip_from_footage(src, float(foot.get("start", 0)), tp, pp, mp3, total, clip)
-                kind = "footage"
-            else:
-                pngs = []
-                for s, im in enumerate(STAGES[card["type"]](ctx, card)):
-                    p = cache / f"{key}_s{s}.png"
-                    im.save(p)
-                    pngs.append(p)
-                clip_from_stills(pngs, stage_times(card, len(pngs), speech), mp3, total, clip)
-                kind = f"{len(pngs)} step" + ("s" if len(pngs) != 1 else "")
-            meta.write_text(json.dumps({"kind": kind}), encoding="utf-8")
-        kind = json.loads(meta.read_text(encoding="utf-8"))["kind"]
+        inputs = [RENDER_VERSION, beat, ep.get("header_note"), ctx.draft, ep.get("items"),
+                  ep.get("ladder"), brand_sig, mp3.name, speech, TAIL]
+        key = hashlib.sha1(json.dumps(inputs, sort_keys=True).encode()).hexdigest()[:14]
+        clip = cache / f"{key}.mp4"
+        kind = _cached_metadata(clip).get("kind")
+        if not isinstance(kind, str) or not kind.strip():
+            with TemporaryDirectory(dir=cache) as folder:
+                staged = Path(folder) / clip.name
+                foot = (card.get("footage") or ep["items"][card["item"]].get("footage")) if card["type"] == "item" else None
+                src = ctx.path(foot.get("clip")) if foot else None
+                if src is not None:
+                    top, panel = item_overlays(ctx, card)
+                    tp, pp = Path(folder) / f"{key}_top.png", Path(folder) / f"{key}_panel.png"
+                    top.save(tp)
+                    panel.save(pp)
+                    clip_from_footage(src, float(foot.get("start", 0)), tp, pp, mp3, total, staged)
+                    kind = "footage"
+                else:
+                    pngs = []
+                    for s, im in enumerate(STAGES[card["type"]](ctx, card)):
+                        p = Path(folder) / f"{key}_s{s}.png"
+                        im.save(p)
+                        pngs.append(p)
+                    clip_from_stills(pngs, stage_times(card, len(pngs), speech), mp3, total, staged)
+                    kind = f"{len(pngs)} step" + ("s" if len(pngs) != 1 else "")
+                _store_cache(staged, clip, {"kind": kind})
         cues += caption_cues(beat, t, speech)
         print(f"  beat {i:02d} {card['type']:8s} {total:6.2f}s  at {t:7.2f}s  {kind}")
         t += total

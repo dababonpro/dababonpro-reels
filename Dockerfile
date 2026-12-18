@@ -11,7 +11,9 @@ RUN pip install --no-cache-dir -r requirements.txt \
     && playwright install chromium --with-deps \
     && rm -rf /var/lib/apt/lists/*
 
-COPY . .
+COPY scripts/ scripts/
+COPY assets/ assets/
+COPY content/ content/
 
 ENTRYPOINT ["python"]
 CMD ["scripts/generate_repo_reel.py", "--help"]

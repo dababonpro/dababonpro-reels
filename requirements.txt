@@ -1,4 +1,4 @@
-playwright
-pillow
-edge-tts
-faster-whisper
+playwright==1.66.0
+pillow==13.0.0
+edge-tts==7.4.2
+faster-whisper==1.2.1
