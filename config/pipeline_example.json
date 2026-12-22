@@ -1,0 +1,124 @@
+{
+  "meta": {
+    "id": "scene_example",
+    "channel": "dads_pov",
+    "work_dir": "out/example_work",
+    "out_mp4": "out/example_work/scene_example.mp4"
+  },
+  "pronounce": {
+    "IOU": "eye-oh-you"
+  },
+  "tts": {
+    "model_id": "eleven_v3",
+    "language_code": "en",
+    "pad_sec": 0.35,
+    "voice_id": "env:MY_VOICE_ID",
+    "voice_settings": {
+      "stability": 0.5,
+      "similarity_boost": 0.8
+    },
+    "beats": [
+      {
+        "id": "b01",
+        "text": "Here, hold my popcorn. I will be right back."
+      },
+      {
+        "id": "b02",
+        "text": "Wait, you finished my chips too."
+      }
+    ]
+  },
+  "mix": {
+    "sample_rate": 48000,
+    "duration_sec": 10.0,
+    "target_lufs": -14.0,
+    "target_tp": -1.5,
+    "dialogue": [
+      {
+        "file": "b01.wav",
+        "start": 0.1,
+        "pan": -0.1,
+        "gain": 1.0
+      },
+      {
+        "file": "b02.wav",
+        "start": 6.2,
+        "pan": 0.1,
+        "gain": 1.0
+      }
+    ],
+    "ambience": [
+      {
+        "start": 0.0,
+        "duration": 10.0,
+        "lo_hz": 100,
+        "hi_hz": 380,
+        "gain": 0.002,
+        "pan": 0.0
+      }
+    ],
+    "quiet_spans": [
+      {
+        "start": 4.2,
+        "end": 5.8,
+        "fade_in": 0.08,
+        "fade_out": 0.09,
+        "room_gain": 0.0018
+      }
+    ]
+  },
+  "render": {
+    "engine": "panel",
+    "aspect": "9:16",
+    "fps": 30,
+    "duration_sec": 10.0,
+    "cover_time_sec": 1.0,
+    "header": {
+      "eyebrow": "EXAMPLE SCENE",
+      "title": "HOLD MY POPCORN"
+    },
+    "shots": [
+      {
+        "start": 0.0,
+        "image": "assets/panel_01.png",
+        "zoom_start": 1.0,
+        "zoom_end": 1.08,
+        "anchor_x": 0.5,
+        "anchor_y": 0.45
+      },
+      {
+        "start": 5.0,
+        "image": "assets/panel_02.png",
+        "zoom_start": 1.02,
+        "zoom_end": 1.12,
+        "anchor_x": 0.5,
+        "anchor_y": 0.4,
+        "shake": true
+      }
+    ],
+    "captions": [
+      {
+        "start": 0.1,
+        "end": 3.5,
+        "speaker": "MOM",
+        "text": "Here, hold my popcorn.",
+        "word_offsets": [0.0, 0.35, 0.65, 0.9]
+      },
+      {
+        "start": 6.2,
+        "end": 9.2,
+        "speaker": "DAD",
+        "text": "You finished my chips!",
+        "word_offsets": [0.0, 0.3, 0.65, 0.95]
+      }
+    ]
+  },
+  "verify": {
+    "aspect": "9:16",
+    "min_dur": 8.0,
+    "max_dur": 90.0,
+    "check_loudness": true,
+    "check_visual": true,
+    "max_static_sec": 3.0
+  }
+}

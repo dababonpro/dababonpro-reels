@@ -1,0 +1,27 @@
+{
+  "dababonpro": {
+    "handle": "@DababonPro",
+    "token": "youtube_token.json",
+    "measurement_csv": "private/content/dababonpro_longform/MEASUREMENT.csv"
+  },
+  "keyholder": {
+    "handle": "@KeyholderEconomy",
+    "token": "youtube_token_keyholder.json",
+    "measurement_csv": "private/content/off_the_ledger/MEASUREMENT.csv"
+  },
+  "dads_pov": {
+    "handle": "@DadPOVAnimated",
+    "token": "youtube_token_dads_pov.json",
+    "measurement_csv": "private/content/dad_son_test/MEASUREMENT.csv"
+  },
+  "folklore": {
+    "handle": "@TheFolkloreDetour",
+    "token": "youtube_token_folklore.json",
+    "measurement_csv": "private/content/folklore_detour/MEASUREMENT.csv"
+  },
+  "almost_fiction": {
+    "handle": "@AlmostFictionLab",
+    "token": "youtube_token_almost_fiction.json",
+    "measurement_csv": "private/content/almost_fiction/MEASUREMENT.csv"
+  }
+}

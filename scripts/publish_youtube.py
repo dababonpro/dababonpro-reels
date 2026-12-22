@@ -17,6 +17,8 @@ SCOPES = [
     "https://www.googleapis.com/auth/youtube.upload",
     "https://www.googleapis.com/auth/youtube.readonly",
 ]
+ANALYTICS_SCOPE = "https://www.googleapis.com/auth/yt-analytics.readonly"
+ANALYTICS_SCOPES = [*SCOPES, ANALYTICS_SCOPE]
 
 
 def load_client_secrets(path: Path) -> dict:
@@ -47,16 +49,27 @@ def refresh_token(client: dict, refresh_tok: str) -> dict:
         "grant_type": "refresh_token",
     }).encode("utf-8")
     req = urllib.request.Request(client["token_uri"], data=payload, method="POST")
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        tok = json.loads(resp.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            tok = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="replace")
+        if exc.code == 400 and "invalid_grant" in body:
+            raise RuntimeError(
+                "YouTube OAuth refresh token expired or was revoked (invalid_grant). "
+                "Re-authenticate with `python scripts/youtube_analytics.py --auth <channel>` "
+                "(and publish the GCP OAuth consent screen to Production to stop 7-day expiry)."
+            ) from None
+        raise RuntimeError(f"YouTube OAuth token refresh failed (HTTP {exc.code}).") from None
     tok["refresh_token"] = tok.get("refresh_token") or refresh_tok
     tok["expires_at"] = time.time() + int(tok.get("expires_in", 3600)) - 60
     return tok
 
 
-def run_browser_oauth(client: dict) -> dict:
+def run_browser_oauth(client: dict, scopes: list[str] | None = None) -> dict:
     code_holder: dict[str, str] = {}
     done_event = threading.Event()
+    use_scopes = list(scopes) if scopes is not None else SCOPES
 
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_GET(self) -> None:
@@ -87,7 +100,7 @@ def run_browser_oauth(client: dict) -> dict:
         "client_id": client["client_id"],
         "redirect_uri": redirect_uri,
         "response_type": "code",
-        "scope": " ".join(SCOPES),
+        "scope": " ".join(use_scopes),
         "access_type": "offline",
         "prompt": "consent",
     })
@@ -103,18 +116,32 @@ def run_browser_oauth(client: dict) -> dict:
     return exchange_code(client, code_holder["code"], redirect_uri)
 
 
-def get_access_token(secrets_path: Path, token_path: Path) -> str:
+def get_access_token(
+    secrets_path: Path,
+    token_path: Path,
+    scopes: list[str] | None = None,
+    *,
+    allow_interactive: bool = True,
+) -> str:
     client = load_client_secrets(secrets_path)
     if token_path.exists():
         tok = json.loads(token_path.read_text(encoding="utf-8"))
         if tok.get("expires_at", 0) > time.time():
             return tok["access_token"]
         if tok.get("refresh_token"):
-            tok = refresh_token(client, tok["refresh_token"])
+            try:
+                tok = refresh_token(client, tok["refresh_token"])
+            except RuntimeError as exc:
+                raise RuntimeError(f"{token_path.name}: {exc}") from None
             token_path.write_text(json.dumps(tok, indent=2), encoding="utf-8")
             return tok["access_token"]
 
-    tok = run_browser_oauth(client)
+    if not allow_interactive:
+        raise RuntimeError(
+            f"No valid or refreshable token at {token_path.name}. "
+            "Run `python scripts/youtube_analytics.py --auth <channel>` interactively."
+        )
+    tok = run_browser_oauth(client, scopes=scopes)
     token_path.write_text(json.dumps(tok, indent=2), encoding="utf-8")
     return tok["access_token"]
 
@@ -137,6 +164,8 @@ def upload_short(
     default_language: str | None = None,
     default_audio_language: str | None = None,
     tags: list[str] | None = None,
+    contains_synthetic_media: bool = False,
+    has_paid_product_placement: bool = False,
 ) -> dict:
     video_bytes = video_path.read_bytes()
     snippet: dict = {
@@ -155,13 +184,20 @@ def upload_short(
         "status": {
             "privacyStatus": privacy,
             "selfDeclaredMadeForKids": False,
+            "containsSyntheticMedia": bool(contains_synthetic_media),
+        },
+        "paidProductPlacementDetails": {
+            "hasPaidProductPlacement": bool(has_paid_product_placement),
         },
     }
     if publish_at:
         metadata["status"]["privacyStatus"] = "private"
         metadata["status"]["publishAt"] = publish_at
 
-    init_url = "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status"
+    init_url = (
+        "https://www.googleapis.com/upload/youtube/v3/videos"
+        "?uploadType=resumable&part=snippet,status,paidProductPlacementDetails"
+    )
     init_req = urllib.request.Request(
         init_url,
         data=json.dumps(metadata).encode("utf-8"),
@@ -195,6 +231,52 @@ def upload_short(
         raise RuntimeError(f"YouTube upload error {exc.code}: {exc.read().decode('utf-8', errors='replace')}") from exc
 
 
+def set_disclosures(
+    access_token: str,
+    video_id: str,
+    *,
+    contains_synthetic_media: bool = False,
+    has_paid_product_placement: bool = False,
+) -> dict:
+    """Update Paid promotion and AI / Altered content disclosures on an existing YouTube video."""
+    get_url = (
+        "https://www.googleapis.com/youtube/v3/videos?"
+        + urllib.parse.urlencode({"part": "status,paidProductPlacementDetails", "id": video_id})
+    )
+    req = urllib.request.Request(get_url, headers={"Authorization": f"Bearer {access_token}"})
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        items = json.loads(resp.read().decode("utf-8")).get("items", [])
+    if not items:
+        raise RuntimeError(f"Video not found: {video_id}")
+    cur_status = items[0].get("status", {})
+    status_keys = ("privacyStatus", "selfDeclaredMadeForKids", "embeddable", "license", "publicStatsViewable")
+    new_status: dict = {k: cur_status[k] for k in status_keys if k in cur_status}
+    if cur_status.get("publishAt") and cur_status.get("privacyStatus") != "public":
+        new_status["publishAt"] = cur_status["publishAt"]
+    new_status["containsSyntheticMedia"] = bool(contains_synthetic_media)
+
+    body = {
+        "id": video_id,
+        "status": new_status,
+        "paidProductPlacementDetails": {"hasPaidProductPlacement": bool(has_paid_product_placement)},
+    }
+    put_url = "https://www.googleapis.com/youtube/v3/videos?part=status,paidProductPlacementDetails"
+    put_req = urllib.request.Request(
+        put_url,
+        data=json.dumps(body).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {access_token}",
+            "Content-Type": "application/json; charset=UTF-8",
+        },
+        method="PUT",
+    )
+    try:
+        with urllib.request.urlopen(put_req, timeout=30) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError(f"YouTube disclosure update error {exc.code}: {exc.read().decode('utf-8', errors='replace')}") from exc
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Upload a Short to YouTube.")
     parser.add_argument("--video", help="Path to 9:16 MP4")
@@ -202,6 +284,8 @@ def main() -> None:
     parser.add_argument("--description", default="", help="Video description")
     parser.add_argument("--privacy", default="private", choices=["private", "unlisted", "public"])
     parser.add_argument("--publish-at", help="Optional ISO-8601 UTC timestamp (e.g. 2026-11-23T01:00:00Z)")
+    parser.add_argument("--synthetic-media", action="store_true", help="Disclose altered/synthetic media (AI use)")
+    parser.add_argument("--paid-promotion", action="store_true", help="Disclose paid promotion / sponsorship")
     parser.add_argument("--auth-only", action="store_true", help="Authenticate and print channel info")
     args = parser.parse_args()
 
@@ -226,6 +310,8 @@ def main() -> None:
         description=args.description,
         privacy=args.privacy,
         publish_at=args.publish_at,
+        contains_synthetic_media=args.synthetic_media,
+        has_paid_product_placement=args.paid_promotion,
     )
     print(json.dumps({"id": res.get("id"), "status": res.get("status")}, indent=2))
 

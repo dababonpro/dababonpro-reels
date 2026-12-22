@@ -1,0 +1,42 @@
+{
+  "replacements": {
+    "OpenAI": "Open A. I.",
+    "U.S.": "U. S.",
+    "AI": "A. I.",
+    "IOU": "eye-oh-you",
+    "IOUs": "eye-oh-yous",
+    "API": "A P I",
+    "APIs": "A P Is",
+    "IPO": "I P O",
+    "ASML": "A S M L",
+    "MCP": "M C P",
+    "CLI": "C L I",
+    "SQL": "sequel",
+    "SaaS": "sass",
+    "GPU": "G P U",
+    "GPUs": "G P Us",
+    "LLM": "L L M",
+    "LLMs": "L L Ms",
+    "S&P": "S and P",
+    "Nscale": "En-scale",
+    "2008": "two thousand eight",
+    "2025": "twenty twenty-five",
+    "2026": "twenty twenty-six",
+    "2027": "twenty twenty-seven",
+    "2028": "twenty twenty-eight",
+    "2030": "twenty thirty",
+    "2031": "twenty thirty-one"
+  },
+  "do_not_override": [
+    "Nvidia",
+    "Anthropic",
+    "Oracle",
+    "Microsoft",
+    "Amazon",
+    "Google",
+    "Meta",
+    "CoreWeave",
+    "Claude",
+    "Gemini"
+  ]
+}

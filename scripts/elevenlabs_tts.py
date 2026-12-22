@@ -45,6 +45,7 @@ def synth_elevenlabs_tts(
     voice_id: str | None = None,
     model_id: str = "eleven_multilingual_v2",
     voice_settings: dict | None = None,
+    language_code: str | None = None,
 ) -> tuple[float, list[dict]]:
     key = (api_key or os.environ.get("ELEVENLABS_API_KEY", "")).strip()
     vid = (voice_id or os.environ.get("ELEVENLABS_VOICE_ID", "")).strip()
@@ -52,11 +53,14 @@ def synth_elevenlabs_tts(
         raise RuntimeError("Missing ELEVENLABS_API_KEY or ELEVENLABS_VOICE_ID in .env")
 
     url = f"https://api.elevenlabs.io/v1/text-to-speech/{vid}/with-timestamps"
-    payload = json.dumps({
+    body: dict = {
         "text": text,
         "model_id": model_id,
         "voice_settings": {"stability": 0.5, "similarity_boost": 0.78, **(voice_settings or {})},
-    }).encode("utf-8")
+    }
+    if language_code and language_code.strip():
+        body["language_code"] = language_code.strip()
+    payload = json.dumps(body).encode("utf-8")
 
     req = urllib.request.Request(
         url,
